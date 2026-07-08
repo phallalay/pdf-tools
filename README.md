@@ -13,7 +13,18 @@ Simple static web app for common PDF tasks directly in the browser.
 - Maximum number of files: 10
 - Reorder selected files by drag and drop for multi-file tools
 - Download button appears after processing
+- Shareable URLs for each tool, such as `#split` and `#image-to-pdf`
 - No backend, database, or upload storage required
+
+## Tool URLs
+
+Each tool can be opened directly by appending a URL hash:
+
+- `#merge`
+- `#split`
+- `#compress`
+- `#pdf-to-image`
+- `#image-to-pdf`
 
 ## Deploy on cPanel
 

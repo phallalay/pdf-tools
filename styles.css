@@ -1,16 +1,18 @@
 :root {
   color-scheme: light;
-  --bg: #f5f7f4;
+  --bg: #f8f8f8;
   --panel: #ffffff;
-  --ink: #18201c;
-  --muted: #5d695f;
-  --line: #d9e1db;
-  --accent: #0f766e;
-  --accent-strong: #115e59;
-  --accent-soft: #e5f4f2;
+  --ink: #1f1f1f;
+  --muted: #6e6e6e;
+  --line: #d8d8d8;
+  --accent: #d31510;
+  --accent-strong: #b30b07;
+  --accent-soft: #fff1f0;
+  --success: #147a3d;
+  --success-soft: #e8f7ee;
   --danger: #b42318;
   --warning: #8a5a00;
-  --shadow: 0 22px 60px rgba(24, 32, 28, 0.12);
+  --shadow: 0 22px 60px rgba(31, 31, 31, 0.12);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -22,8 +24,8 @@ body {
   min-height: 100vh;
   margin: 0;
   background:
-    linear-gradient(145deg, rgba(15, 118, 110, 0.13), transparent 38%),
-    linear-gradient(315deg, rgba(184, 117, 49, 0.12), transparent 42%),
+    linear-gradient(145deg, rgba(211, 21, 16, 0.08), transparent 36%),
+    linear-gradient(315deg, rgba(31, 31, 31, 0.06), transparent 42%),
     var(--bg);
   color: var(--ink);
 }
@@ -46,7 +48,7 @@ select {
 
 .tool-panel {
   background: var(--panel);
-  border: 1px solid rgba(217, 225, 219, 0.85);
+  border: 1px solid rgba(216, 216, 216, 0.9);
   border-radius: 8px;
   box-shadow: var(--shadow);
   padding: clamp(20px, 4vw, 36px);
@@ -120,14 +122,26 @@ h2 {
   background: #fff;
   color: var(--muted);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 40px;
   padding: 0 14px;
   font-weight: 750;
+  white-space: nowrap;
+}
+
+.tool-tab svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  stroke-width: 2.2;
 }
 
 .tool-tab:hover,
 .tool-tab.is-active {
-  border-color: #b9d8d4;
+  border-color: #f2b8b5;
   background: var(--accent-soft);
   color: var(--accent-strong);
 }
@@ -155,7 +169,7 @@ h2 {
 
 .drop-area {
   min-height: 220px;
-  border: 2px dashed #aab8af;
+  border: 2px dashed #b8b8b8;
   border-radius: 8px;
   background: #fbfcfb;
   display: grid;
@@ -216,10 +230,21 @@ svg {
   margin-top: 14px;
 }
 
+.tool-options[hidden] {
+  display: none;
+}
+
 .field-label {
   color: var(--ink);
+  display: grid;
+  gap: 7px;
   font-size: 0.92rem;
   font-weight: 750;
+}
+
+.control-field {
+  display: grid;
+  gap: 7px;
 }
 
 .text-input {
@@ -232,9 +257,59 @@ svg {
   padding: 0 12px;
 }
 
+.image-pdf-options {
+  gap: 12px;
+}
+
+.option-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(150px, 220px);
+  gap: 12px;
+  align-items: end;
+}
+
+.icon-segment {
+  width: fit-content;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  display: inline-flex;
+  padding: 3px;
+}
+
+.icon-choice {
+  width: 38px;
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.icon-choice svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.1;
+}
+
+.icon-choice:hover,
+.icon-choice.is-selected {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.icon-choice:focus-visible {
+  outline: 3px solid rgba(211, 21, 16, 0.18);
+  outline-offset: 2px;
+}
+
 .text-input:focus {
   border-color: var(--accent);
-  outline: 3px solid rgba(15, 118, 110, 0.14);
+  outline: 3px solid rgba(211, 21, 16, 0.14);
 }
 
 .status-row {
@@ -248,6 +323,9 @@ svg {
 
 .status-row p {
   margin: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
 .text-button {
@@ -315,7 +393,7 @@ svg {
 .drag-handle {
   width: 28px;
   height: 36px;
-  color: #7c8980;
+  color: #7a7a7a;
   display: grid;
   place-items: center;
 }
@@ -341,7 +419,7 @@ svg {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #eef2ef;
+  background: #f1f1f1;
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -410,29 +488,73 @@ svg {
   background: var(--accent);
   color: #fff;
   cursor: pointer;
+  box-shadow: 0 10px 20px rgba(211, 21, 16, 0.2);
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 .primary-button:hover:not(:disabled) {
   background: var(--accent-strong);
+  transform: translateY(-1px);
 }
 
 .primary-button:disabled {
+  border: 1px solid #d0d0d0;
+  background: #eeeeee;
+  box-shadow: none;
+  color: #777777;
   cursor: not-allowed;
-  opacity: 0.48;
+}
+
+.primary-button.is-processing {
+  border: 0;
+  background: #a70a06;
+  color: #fff;
+  cursor: wait;
+  opacity: 1;
 }
 
 .download-button {
-  border: 1px solid #b9d8d4;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  border: 1px solid var(--success);
+  background: var(--success);
+  color: #fff;
+  box-shadow: 0 10px 20px rgba(20, 122, 61, 0.2);
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.download-button:hover:not(.is-disabled) {
+  background: #0f6531;
+  transform: translateY(-1px);
+}
+
+.download-button.is-disabled {
+  border-color: #d0d0d0;
+  background: #eeeeee;
+  box-shadow: none;
+  color: #777777;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .is-error {
+  background: #fff0ee;
   color: var(--danger);
 }
 
 .is-warning {
+  background: #fff7e6;
   color: var(--warning);
+}
+
+.is-working {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 750;
+}
+
+.is-success {
+  background: var(--success-soft);
+  color: var(--success);
+  font-weight: 750;
 }
 
 @media (max-width: 640px) {
@@ -479,5 +601,9 @@ svg {
   .primary-button,
   .download-button {
     width: 100%;
+  }
+
+  .option-grid {
+    grid-template-columns: 1fr;
   }
 }

@@ -43,11 +43,41 @@
         </div>
 
         <nav class="tool-tabs" aria-label="PDF tools">
-          <button class="tool-tab is-active" type="button" data-tool="merge">Merge</button>
-          <button class="tool-tab" type="button" data-tool="split">Split</button>
-          <button class="tool-tab" type="button" data-tool="compress">Compress</button>
-          <button class="tool-tab" type="button" data-tool="pdf-to-image">PDF to image</button>
-          <button class="tool-tab" type="button" data-tool="image-to-pdf">Image to PDF</button>
+          <button class="tool-tab is-active" type="button" data-tool="merge">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 7h8M8 12h8M8 17h5M5 3h10l4 4v14H5V3Z"></path>
+              <path d="M15 3v5h4M4 8H2m2 8H2m20-8h-2m2 8h-2"></path>
+            </svg>
+            <span>Merge</span>
+          </button>
+          <button class="tool-tab" type="button" data-tool="split">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 3h8l4 4v14H7V3Z"></path>
+              <path d="M15 3v5h4M3 12h8m-4-4v8"></path>
+            </svg>
+            <span>Split</span>
+          </button>
+          <button class="tool-tab" type="button" data-tool="compress">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 3h8l4 4v14H7V3Z"></path>
+              <path d="M15 3v5h4M10 10h6M10 14h6M12 18h2"></path>
+            </svg>
+            <span>Compress</span>
+          </button>
+          <button class="tool-tab" type="button" data-tool="pdf-to-image">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 3h8l4 4v14H7V3Z"></path>
+              <path d="M15 3v5h4M10 16l2-2 2 2 2-3 2 3M10 11h.01"></path>
+            </svg>
+            <span>PDF to image</span>
+          </button>
+          <button class="tool-tab" type="button" data-tool="image-to-pdf">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h10v8H4V5Z"></path>
+              <path d="M7 13l2-2 2 2 2-3 1 2M16 7h3l2 2v10H9v-4M19 7v3h3"></path>
+            </svg>
+            <span>Image to PDF</span>
+          </button>
         </nav>
 
         <div class="tool-heading">
@@ -76,15 +106,102 @@
             type="text"
             inputmode="text"
             placeholder="1, 3-5, 8"
+            data-track-option
           >
         </div>
 
         <div class="tool-options" id="image-options" hidden>
           <label class="field-label" for="image-format">Image format</label>
-          <select id="image-format" class="text-input">
+          <select id="image-format" class="text-input" data-track-option>
             <option value="png">PNG</option>
             <option value="jpeg">JPEG</option>
           </select>
+        </div>
+
+        <div class="tool-options image-pdf-options" id="image-pdf-options" hidden>
+          <div class="option-grid">
+            <label class="field-label" for="pdf-margin">
+              Margin
+              <input id="pdf-margin" class="text-input" type="number" min="0" max="144" step="6" value="36" data-track-option>
+            </label>
+
+            <div class="control-field">
+              <span class="field-label">Page orientation</span>
+              <input id="pdf-orientation" type="hidden" value="portrait">
+              <div class="icon-segment" role="group" aria-label="Page orientation">
+                <button class="icon-choice is-selected" type="button" data-target="pdf-orientation" data-value="portrait" aria-pressed="true" title="Portrait">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 3h8v18H8V3Z"></path>
+                    <path d="M11 7h2M11 17h2"></path>
+                  </svg>
+                </button>
+                <button class="icon-choice" type="button" data-target="pdf-orientation" data-value="landscape" aria-pressed="false" title="Landscape">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 8h18v8H3V8Z"></path>
+                    <path d="M7 11v2M17 11v2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="option-grid">
+            <label class="field-label text-field" for="pdf-header-text">
+              Header text
+              <input id="pdf-header-text" class="text-input" type="text" placeholder="Optional header" data-track-option>
+            </label>
+
+            <div class="control-field">
+              <span class="field-label">Header position</span>
+              <input id="pdf-header-position" type="hidden" value="left">
+              <div class="icon-segment" role="group" aria-label="Header position">
+                <button class="icon-choice is-selected" type="button" data-target="pdf-header-position" data-value="left" aria-pressed="true" title="Left">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 7h14M5 12h9M5 17h12"></path>
+                  </svg>
+                </button>
+                <button class="icon-choice" type="button" data-target="pdf-header-position" data-value="center" aria-pressed="false" title="Center">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 7h14M8 12h8M6 17h12"></path>
+                  </svg>
+                </button>
+                <button class="icon-choice" type="button" data-target="pdf-header-position" data-value="right" aria-pressed="false" title="Right">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 7h14M10 12h9M7 17h12"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="option-grid">
+            <label class="field-label text-field" for="pdf-footer-text">
+              Footer text
+              <input id="pdf-footer-text" class="text-input" type="text" placeholder="Page {page} of {numberPages}" data-track-option>
+            </label>
+
+            <div class="control-field">
+              <span class="field-label">Footer position</span>
+              <input id="pdf-footer-position" type="hidden" value="center">
+              <div class="icon-segment" role="group" aria-label="Footer position">
+                <button class="icon-choice" type="button" data-target="pdf-footer-position" data-value="left" aria-pressed="false" title="Left">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 7h14M5 12h9M5 17h12"></path>
+                  </svg>
+                </button>
+                <button class="icon-choice is-selected" type="button" data-target="pdf-footer-position" data-value="center" aria-pressed="true" title="Center">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 7h14M8 12h8M6 17h12"></path>
+                  </svg>
+                </button>
+                <button class="icon-choice" type="button" data-target="pdf-footer-position" data-value="right" aria-pressed="false" title="Right">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 7h14M10 12h9M7 17h12"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="status-row" aria-live="polite">
@@ -96,12 +213,12 @@
 
         <div class="actions">
           <button class="primary-button" id="process-button" type="button" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg id="process-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M8 7h8M8 12h8M8 17h8M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"></path>
             </svg>
             <span id="process-label">Merge PDFs</span>
           </button>
-          <a class="download-button" id="download-link" hidden>
+          <a class="download-button is-disabled" id="download-link" aria-disabled="true" tabindex="-1">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"></path>
             </svg>

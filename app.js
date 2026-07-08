@@ -3,6 +3,9 @@
   const MAX_FILE_SIZE = 16 * 1024 * 1024;
   const PDF_MIME = "application/pdf";
   const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+  const DEFAULT_TOOL = "merge";
+  const A4_SIZE = [595.28, 841.89];
+  const TEXT_SIZE = 10;
 
   const TOOLS = {
     merge: {
@@ -57,6 +60,14 @@
     },
   };
 
+  const TOOL_ICONS = {
+    merge: '<path d="M8 7h8M8 12h8M8 17h5M5 3h10l4 4v14H5V3Z"></path><path d="M15 3v5h4M4 8H2m2 8H2m20-8h-2m2 8h-2"></path>',
+    split: '<path d="M7 3h8l4 4v14H7V3Z"></path><path d="M15 3v5h4M3 12h8m-4-4v8"></path>',
+    compress: '<path d="M7 3h8l4 4v14H7V3Z"></path><path d="M15 3v5h4M10 10h6M11 14h4M12 18h2"></path>',
+    "pdf-to-image": '<path d="M7 3h8l4 4v14H7V3Z"></path><path d="M15 3v5h4M10 16l2-2 2 2 2-3 2 3M10 11h.01"></path>',
+    "image-to-pdf": '<path d="M4 5h10v8H4V5Z"></path><path d="M7 13l2-2 2 2 2-3 1 2M16 7h3l2 2v10H9v-4M19 7v3h3"></path>',
+  };
+
   const input = document.querySelector("#file-input");
   const dropArea = document.querySelector("#drop-area");
   const dropTitle = document.querySelector("#drop-title");
@@ -64,6 +75,7 @@
   const statusText = document.querySelector("#status-text");
   const clearButton = document.querySelector("#clear-button");
   const processButton = document.querySelector("#process-button");
+  const processIcon = document.querySelector("#process-icon");
   const processLabel = document.querySelector("#process-label");
   const downloadLink = document.querySelector("#download-link");
   const downloadLabel = document.querySelector("#download-label");
@@ -71,10 +83,17 @@
   const toolSummary = document.querySelector("#tool-summary");
   const splitOptions = document.querySelector("#split-options");
   const imageOptions = document.querySelector("#image-options");
+  const imagePdfOptions = document.querySelector("#image-pdf-options");
   const pageRangesInput = document.querySelector("#page-ranges");
   const imageFormatInput = document.querySelector("#image-format");
+  const pdfMarginInput = document.querySelector("#pdf-margin");
+  const pdfOrientationInput = document.querySelector("#pdf-orientation");
+  const pdfHeaderTextInput = document.querySelector("#pdf-header-text");
+  const pdfHeaderPositionInput = document.querySelector("#pdf-header-position");
+  const pdfFooterTextInput = document.querySelector("#pdf-footer-text");
+  const pdfFooterPositionInput = document.querySelector("#pdf-footer-position");
 
-  let activeTool = "merge";
+  let activeTool = DEFAULT_TOOL;
   let selectedFiles = [];
   let outputUrl = "";
   let draggedIndex = null;
@@ -86,6 +105,28 @@
 
   document.querySelectorAll(".tool-tab").forEach((button) => {
     button.addEventListener("click", () => selectTool(button.dataset.tool));
+  });
+
+  document.querySelectorAll(".icon-choice").forEach((button) => {
+    button.addEventListener("click", () => selectIconChoice(button));
+  });
+
+  document.querySelectorAll("[data-track-option]").forEach((field) => {
+    field.addEventListener("change", () => {
+      revokeOutputUrl();
+      trackToolAction("option_changed", {
+        option_name: field.id,
+        ...getOptionAnalytics(field),
+      });
+    });
+  });
+
+  window.addEventListener("hashchange", () => {
+    selectTool(getToolFromUrl(), { syncUrl: false, track: false });
+  });
+
+  window.addEventListener("popstate", () => {
+    selectTool(getToolFromUrl(), { syncUrl: false, track: false });
   });
 
   input.addEventListener("change", () => {
@@ -113,8 +154,24 @@
 
   clearButton.addEventListener("click", clearFiles);
   processButton.addEventListener("click", processFiles);
+  downloadLink.addEventListener("click", (event) => {
+    if (downloadLink.getAttribute("aria-disabled") === "true") {
+      event.preventDefault();
+      trackToolAction("download_blocked");
+      return;
+    }
 
-  function selectTool(toolName) {
+    trackToolAction("download_clicked");
+  });
+
+  function selectTool(toolName, options = {}) {
+    const { syncUrl = true, track = true } = options;
+
+    if (!TOOLS[toolName]) {
+      toolName = DEFAULT_TOOL;
+    }
+
+    const toolChanged = activeTool !== toolName;
     activeTool = toolName;
     const tool = TOOLS[activeTool];
 
@@ -127,13 +184,62 @@
     input.accept = tool.accept;
     input.multiple = tool.multiple;
     dropTitle.textContent = tool.dropTitle;
+    processIcon.innerHTML = TOOL_ICONS[activeTool];
     processLabel.textContent = tool.action;
     downloadLabel.textContent = tool.download;
     splitOptions.hidden = activeTool !== "split";
     imageOptions.hidden = activeTool !== "pdf-to-image";
+    imagePdfOptions.hidden = activeTool !== "image-to-pdf";
 
-    clearFiles();
-    trackEvent("pdf_tool_selected", { tool_name: activeTool });
+    if (syncUrl) {
+      updateToolUrl(activeTool);
+    }
+
+    if (toolChanged) {
+      clearFiles();
+    } else {
+      render();
+    }
+
+    if (track) {
+      trackEvent("pdf_tool_selected", { tool_name: activeTool });
+      trackToolAction("tool_selected");
+    }
+  }
+
+  function getToolFromUrl() {
+    const hashTool = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+    return TOOLS[hashTool] ? hashTool : DEFAULT_TOOL;
+  }
+
+  function updateToolUrl(toolName) {
+    const nextHash = `#${encodeURIComponent(toolName)}`;
+
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, "", nextHash);
+    }
+  }
+
+  function selectIconChoice(button) {
+    const input = document.querySelector(`#${button.dataset.target}`);
+
+    if (!input) {
+      return;
+    }
+
+    input.value = button.dataset.value;
+
+    document.querySelectorAll(`.icon-choice[data-target="${button.dataset.target}"]`).forEach((choice) => {
+      const isSelected = choice === button;
+      choice.classList.toggle("is-selected", isSelected);
+      choice.setAttribute("aria-pressed", String(isSelected));
+    });
+
+    revokeOutputUrl();
+    trackToolAction("option_changed", {
+      option_name: button.dataset.target,
+      option_value: button.dataset.value,
+    });
   }
 
   function addFiles(files) {
@@ -181,6 +287,10 @@
         added_file_count: acceptedFiles.length,
         selected_file_count: selectedFiles.length,
       });
+      trackToolAction("files_added", {
+        added_file_count: acceptedFiles.length,
+        selected_file_count: selectedFiles.length,
+      });
 
       if (activeTool === "merge") {
         trackEvent("pdf_files_added", {
@@ -191,6 +301,10 @@
     }
 
     if (rejected.length > 0) {
+      trackToolAction("files_rejected", {
+        rejected_file_count: rejected.length,
+        reason: "validation_failed",
+      });
       setStatus(rejected[0], "error");
       return;
     }
@@ -210,18 +324,29 @@
     const tool = TOOLS[activeTool];
 
     if (selectedFiles.length < tool.minFiles) {
+      trackToolAction("process_blocked", {
+        reason: "not_enough_files",
+        selected_file_count: selectedFiles.length,
+        minimum_file_count: tool.minFiles,
+      });
       setStatus(getReadyMessage(), "warning");
       return;
     }
 
     if (!checkLibraries()) {
+      trackToolAction("process_blocked", { reason: "library_unavailable" });
       return;
     }
 
+    trackToolAction("process_started", {
+      selected_file_count: selectedFiles.length,
+    });
     processButton.disabled = true;
     clearButton.disabled = true;
+    processButton.classList.add("is-processing");
+    processButton.setAttribute("aria-busy", "true");
     revokeOutputUrl();
-    setStatus(`${tool.action}...`);
+    setStatus(`${tool.action}...`, "working");
 
     try {
       if (activeTool === "merge") {
@@ -237,9 +362,14 @@
       }
     } catch (error) {
       console.error(error);
+      trackToolAction("process_failed", {
+        error_message: error.message || "Unknown error",
+      });
       setStatus("Could not process this file. It may be encrypted, damaged, or unsupported.", "error");
     } finally {
       clearButton.disabled = false;
+      processButton.classList.remove("is-processing");
+      processButton.removeAttribute("aria-busy");
       render();
     }
   }
@@ -274,8 +404,8 @@
     }
 
     const bytes = await outputPdf.save();
-    setDownload(bytes, "merged.pdf", PDF_MIME);
-    setStatus(`Merged ${selectedFiles.length} files. Download is ready.`);
+    setDownload(bytes, `${getFileBaseName(selectedFiles[0].name)}.pdf`, PDF_MIME);
+    setStatus(`Success. Merged ${selectedFiles.length} files. Your download is ready.`, "success");
     trackComplete({ file_count: selectedFiles.length, output_size_bytes: bytes.length });
     trackEvent("pdf_merge_completed", {
       file_count: selectedFiles.length,
@@ -290,18 +420,19 @@
     const pageCount = inputPdf.getPageCount();
     const pageIndexes = parsePageRanges(pageRangesInput.value, pageCount);
     const zip = new window.JSZip();
+    const baseName = getFileBaseName(file.name);
 
     for (const pageIndex of pageIndexes) {
       const outputPdf = await PDFDocument.create();
       const [page] = await outputPdf.copyPages(inputPdf, [pageIndex]);
       outputPdf.addPage(page);
       const bytes = await outputPdf.save();
-      zip.file(`page-${pageIndex + 1}.pdf`, bytes);
+      zip.file(`${baseName}-page-${pageIndex + 1}.pdf`, bytes);
     }
 
     const zipBlob = await zip.generateAsync({ type: "blob" });
-    setDownload(zipBlob, "split-pages.zip", "application/zip");
-    setStatus(`Split ${pageIndexes.length} pages. Download is ready.`);
+    setDownload(zipBlob, `${baseName}-split-pages.zip`, "application/zip");
+    setStatus(`Success. Split ${pageIndexes.length} pages. Your download is ready.`, "success");
     trackComplete({ file_count: 1, page_count: pageIndexes.length, output_size_bytes: zipBlob.size });
   }
 
@@ -325,7 +456,7 @@
       : "Re-saved PDF is ready, but this file did not get smaller.";
 
     setDownload(bytes, "compressed.pdf", PDF_MIME);
-    setStatus(message, difference > 0 ? undefined : "warning");
+    setStatus(message, difference > 0 ? "success" : "warning");
     trackComplete({
       file_count: 1,
       input_size_bytes: file.size,
@@ -358,31 +489,126 @@
 
     const zipBlob = await zip.generateAsync({ type: "blob" });
     setDownload(zipBlob, "pdf-images.zip", "application/zip");
-    setStatus(`Converted ${pdf.numPages} pages. Download is ready.`);
+    setStatus(`Success. Converted ${pdf.numPages} pages. Your download is ready.`, "success");
     trackComplete({ file_count: 1, page_count: pdf.numPages, output_size_bytes: zipBlob.size });
   }
 
   async function imagesToPdf() {
-    const { PDFDocument } = window.PDFLib;
+    const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
     const outputPdf = await PDFDocument.create();
+    const font = await outputPdf.embedFont(StandardFonts.Helvetica);
+    const settings = getImagePdfSettings();
+    const pageCount = selectedFiles.length;
+    const [pageWidth, pageHeight] = getOutputPageSize(settings.orientation);
 
-    for (const file of selectedFiles) {
+    for (const [index, file] of selectedFiles.entries()) {
       const bytes = await file.arrayBuffer();
       const image = await embedImage(outputPdf, file, bytes);
-      const page = outputPdf.addPage([image.width, image.height]);
+      const page = outputPdf.addPage([pageWidth, pageHeight]);
+      const headerHeight = settings.headerText ? TEXT_SIZE + 12 : 0;
+      const footerHeight = settings.footerText ? TEXT_SIZE + 12 : 0;
+      const contentX = settings.margin;
+      const contentY = settings.margin + footerHeight;
+      const contentWidth = pageWidth - settings.margin * 2;
+      const contentHeight = pageHeight - settings.margin * 2 - headerHeight - footerHeight;
+      const scale = Math.min(contentWidth / image.width, contentHeight / image.height);
+      const imageWidth = image.width * scale;
+      const imageHeight = image.height * scale;
 
       page.drawImage(image, {
-        x: 0,
-        y: 0,
-        width: image.width,
-        height: image.height,
+        x: contentX + (contentWidth - imageWidth) / 2,
+        y: contentY + (contentHeight - imageHeight) / 2,
+        width: imageWidth,
+        height: imageHeight,
+      });
+
+      drawPageText(page, {
+        text: settings.headerText,
+        position: settings.headerPosition,
+        pageNumber: index + 1,
+        pageCount,
+        x: settings.margin,
+        y: pageHeight - settings.margin - TEXT_SIZE,
+        width: pageWidth - settings.margin * 2,
+        font,
+        color: rgb(0.24, 0.27, 0.25),
+      });
+
+      drawPageText(page, {
+        text: settings.footerText,
+        position: settings.footerPosition,
+        pageNumber: index + 1,
+        pageCount,
+        x: settings.margin,
+        y: settings.margin,
+        width: pageWidth - settings.margin * 2,
+        font,
+        color: rgb(0.24, 0.27, 0.25),
       });
     }
 
     const bytes = await outputPdf.save();
     setDownload(bytes, "images.pdf", PDF_MIME);
-    setStatus(`Created PDF from ${selectedFiles.length} images. Download is ready.`);
+    setStatus(`Success. Created a PDF from ${selectedFiles.length} images. Your download is ready.`, "success");
     trackComplete({ file_count: selectedFiles.length, output_size_bytes: bytes.length });
+  }
+
+  function getImagePdfSettings() {
+    const margin = Number(pdfMarginInput.value);
+
+    return {
+      margin: Number.isFinite(margin) ? Math.min(Math.max(margin, 0), 144) : 36,
+      orientation: pdfOrientationInput.value === "landscape" ? "landscape" : "portrait",
+      headerText: pdfHeaderTextInput.value.trim(),
+      headerPosition: getTextPosition(pdfHeaderPositionInput.value),
+      footerText: pdfFooterTextInput.value.trim(),
+      footerPosition: getTextPosition(pdfFooterPositionInput.value),
+    };
+  }
+
+  function getOutputPageSize(orientation) {
+    const [width, height] = A4_SIZE;
+    return orientation === "landscape" ? [height, width] : [width, height];
+  }
+
+  function getTextPosition(value) {
+    return ["left", "center", "right"].includes(value) ? value : "center";
+  }
+
+  function drawPageText(page, options) {
+    if (!options.text) {
+      return;
+    }
+
+    const text = formatPageText(options.text, options.pageNumber, options.pageCount);
+    const textWidth = options.font.widthOfTextAtSize(text, TEXT_SIZE);
+    let x = options.x;
+
+    if (options.position === "center") {
+      x = options.x + (options.width - textWidth) / 2;
+    } else if (options.position === "right") {
+      x = options.x + options.width - textWidth;
+    }
+
+    page.drawText(text, {
+      x: Math.max(options.x, x),
+      y: options.y,
+      size: TEXT_SIZE,
+      font: options.font,
+      color: options.color,
+      maxWidth: options.width,
+    });
+  }
+
+  function formatPageText(text, pageNumber, pageCount) {
+    return text
+      .replaceAll("{numberPages}", String(pageCount))
+      .replaceAll("{page}", String(pageNumber));
+  }
+
+  function getFileBaseName(filename) {
+    const baseName = filename.replace(/\.[^/.]+$/, "").trim();
+    return baseName.replace(/[\\/:*?"<>|]+/g, "-") || "document";
   }
 
   async function loadPdfFile(file) {
@@ -515,7 +741,9 @@
     outputUrl = URL.createObjectURL(blob);
     downloadLink.href = outputUrl;
     downloadLink.download = filename;
-    downloadLink.hidden = false;
+    downloadLink.classList.remove("is-disabled");
+    downloadLink.removeAttribute("aria-disabled");
+    downloadLink.removeAttribute("tabindex");
     downloadLabel.textContent = TOOLS[activeTool].download;
   }
 
@@ -572,9 +800,7 @@
     processButton.disabled = selectedFiles.length < tool.minFiles;
     clearButton.hidden = selectedFiles.length === 0;
 
-    if (selectedFiles.length === 0) {
-      downloadLink.hidden = true;
-    }
+    downloadLabel.textContent = TOOLS[activeTool].download;
   }
 
   function addReorderEvents(item, index) {
@@ -621,6 +847,9 @@
     selectedFiles.splice(index, 1);
     revokeOutputUrl();
     render();
+    trackToolAction("file_removed", {
+      selected_file_count: selectedFiles.length,
+    });
     setStatus(selectedFiles.length ? getReadyMessage() : "No files selected.");
   }
 
@@ -635,6 +864,11 @@
     selectedFiles.splice(boundedToIndex, 0, file);
     revokeOutputUrl();
     render();
+    trackToolAction("files_reordered", {
+      from_index: fromIndex,
+      to_index: boundedToIndex,
+      selected_file_count: selectedFiles.length,
+    });
     setStatus("File order updated. Ready to process.");
   }
 
@@ -666,9 +900,15 @@
   }
 
   function clearFiles() {
+    const clearedCount = selectedFiles.length;
     selectedFiles = [];
     revokeOutputUrl();
     render();
+    if (clearedCount > 0) {
+      trackToolAction("files_cleared", {
+        cleared_file_count: clearedCount,
+      });
+    }
     setStatus("No files selected.");
   }
 
@@ -678,8 +918,11 @@
       outputUrl = "";
     }
 
-    downloadLink.hidden = true;
+    downloadLink.classList.add("is-disabled");
+    downloadLink.setAttribute("aria-disabled", "true");
+    downloadLink.setAttribute("tabindex", "-1");
     downloadLink.removeAttribute("href");
+    downloadLink.removeAttribute("download");
   }
 
   function setStatus(message, type) {
@@ -714,6 +957,28 @@
       tool_name: activeTool,
       ...parameters,
     });
+    trackToolAction("process_completed", parameters);
+  }
+
+  function trackToolAction(actionName, parameters = {}) {
+    trackEvent("pdf_tool_action", {
+      tool_name: activeTool,
+      action_name: actionName,
+      ...parameters,
+    });
+  }
+
+  function getOptionAnalytics(field) {
+    if (field.type === "text") {
+      const valueLength = field.value.trim().length;
+
+      return {
+        has_value: valueLength > 0,
+        value_length: valueLength,
+      };
+    }
+
+    return { option_value: field.value };
   }
 
   function trackEvent(name, parameters) {
@@ -724,5 +989,6 @@
     window.gtag("event", name, parameters);
   }
 
-  render();
+  selectTool(getToolFromUrl(), { track: false });
+  trackToolAction("tool_loaded");
 })();
