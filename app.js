@@ -1,0 +1,728 @@
+(function () {
+  const MAX_FILES = 10;
+  const MAX_FILE_SIZE = 16 * 1024 * 1024;
+  const PDF_MIME = "application/pdf";
+  const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+  const TOOLS = {
+    merge: {
+      title: "Merge PDF",
+      summary: "Combine selected PDFs in the order shown.",
+      accept: "application/pdf,.pdf",
+      multiple: true,
+      minFiles: 2,
+      dropTitle: "Choose PDF files",
+      action: "Merge PDFs",
+      download: "Download merged PDF",
+    },
+    split: {
+      title: "Split PDF",
+      summary: "Extract selected pages into separate PDF files.",
+      accept: "application/pdf,.pdf",
+      multiple: false,
+      minFiles: 1,
+      dropTitle: "Choose one PDF",
+      action: "Split PDF",
+      download: "Download split ZIP",
+    },
+    compress: {
+      title: "Compress PDF",
+      summary: "Re-save and clean up a PDF. Some files may not get smaller.",
+      accept: "application/pdf,.pdf",
+      multiple: false,
+      minFiles: 1,
+      dropTitle: "Choose one PDF",
+      action: "Compress PDF",
+      download: "Download compressed PDF",
+    },
+    "pdf-to-image": {
+      title: "PDF to image",
+      summary: "Render each PDF page into an image file.",
+      accept: "application/pdf,.pdf",
+      multiple: false,
+      minFiles: 1,
+      dropTitle: "Choose one PDF",
+      action: "Convert to images",
+      download: "Download images ZIP",
+    },
+    "image-to-pdf": {
+      title: "Image to PDF",
+      summary: "Create one PDF from selected images in the order shown.",
+      accept: "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp",
+      multiple: true,
+      minFiles: 1,
+      dropTitle: "Choose image files",
+      action: "Create PDF",
+      download: "Download PDF",
+    },
+  };
+
+  const input = document.querySelector("#file-input");
+  const dropArea = document.querySelector("#drop-area");
+  const dropTitle = document.querySelector("#drop-title");
+  const fileList = document.querySelector("#file-list");
+  const statusText = document.querySelector("#status-text");
+  const clearButton = document.querySelector("#clear-button");
+  const processButton = document.querySelector("#process-button");
+  const processLabel = document.querySelector("#process-label");
+  const downloadLink = document.querySelector("#download-link");
+  const downloadLabel = document.querySelector("#download-label");
+  const toolTitle = document.querySelector("#tool-title");
+  const toolSummary = document.querySelector("#tool-summary");
+  const splitOptions = document.querySelector("#split-options");
+  const imageOptions = document.querySelector("#image-options");
+  const pageRangesInput = document.querySelector("#page-ranges");
+  const imageFormatInput = document.querySelector("#image-format");
+
+  let activeTool = "merge";
+  let selectedFiles = [];
+  let outputUrl = "";
+  let draggedIndex = null;
+
+  if (window.pdfjsLib) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+
+  document.querySelectorAll(".tool-tab").forEach((button) => {
+    button.addEventListener("click", () => selectTool(button.dataset.tool));
+  });
+
+  input.addEventListener("change", () => {
+    addFiles(Array.from(input.files || []));
+    input.value = "";
+  });
+
+  ["dragenter", "dragover"].forEach((eventName) => {
+    dropArea.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      dropArea.classList.add("is-dragging");
+    });
+  });
+
+  ["dragleave", "drop"].forEach((eventName) => {
+    dropArea.addEventListener(eventName, (event) => {
+      event.preventDefault();
+      dropArea.classList.remove("is-dragging");
+    });
+  });
+
+  dropArea.addEventListener("drop", (event) => {
+    addFiles(Array.from(event.dataTransfer.files || []));
+  });
+
+  clearButton.addEventListener("click", clearFiles);
+  processButton.addEventListener("click", processFiles);
+
+  function selectTool(toolName) {
+    activeTool = toolName;
+    const tool = TOOLS[activeTool];
+
+    document.querySelectorAll(".tool-tab").forEach((button) => {
+      button.classList.toggle("is-active", button.dataset.tool === activeTool);
+    });
+
+    toolTitle.textContent = tool.title;
+    toolSummary.textContent = tool.summary;
+    input.accept = tool.accept;
+    input.multiple = tool.multiple;
+    dropTitle.textContent = tool.dropTitle;
+    processLabel.textContent = tool.action;
+    downloadLabel.textContent = tool.download;
+    splitOptions.hidden = activeTool !== "split";
+    imageOptions.hidden = activeTool !== "pdf-to-image";
+
+    clearFiles();
+    trackEvent("pdf_tool_selected", { tool_name: activeTool });
+  }
+
+  function addFiles(files) {
+    const tool = TOOLS[activeTool];
+    const validFiles = [];
+    const rejected = [];
+
+    revokeOutputUrl();
+
+    files.forEach((file) => {
+      if (!isAllowedFile(file)) {
+        rejected.push(`${file.name} is not supported for ${tool.title}.`);
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        rejected.push(`${file.name} is larger than 16MB.`);
+        return;
+      }
+
+      validFiles.push(file);
+    });
+
+    let acceptedFiles = [];
+
+    if (!tool.multiple) {
+      acceptedFiles = validFiles.slice(0, 1);
+      selectedFiles = acceptedFiles;
+    } else {
+      const slotsLeft = MAX_FILES - selectedFiles.length;
+
+      if (validFiles.length > slotsLeft) {
+        rejected.push(`Only ${MAX_FILES} files can be used at once.`);
+      }
+
+      acceptedFiles = validFiles.slice(0, Math.max(slotsLeft, 0));
+      selectedFiles = selectedFiles.concat(acceptedFiles);
+    }
+
+    render();
+
+    if (acceptedFiles.length > 0 && selectedFiles.length > 0) {
+      trackEvent("pdf_tool_files_added", {
+        tool_name: activeTool,
+        added_file_count: acceptedFiles.length,
+        selected_file_count: selectedFiles.length,
+      });
+
+      if (activeTool === "merge") {
+        trackEvent("pdf_files_added", {
+          added_file_count: acceptedFiles.length,
+          selected_file_count: selectedFiles.length,
+        });
+      }
+    }
+
+    if (rejected.length > 0) {
+      setStatus(rejected[0], "error");
+      return;
+    }
+
+    setStatus(getReadyMessage());
+  }
+
+  function isAllowedFile(file) {
+    if (activeTool === "image-to-pdf") {
+      return IMAGE_TYPES.includes(file.type) || /\.(png|jpe?g|webp)$/i.test(file.name);
+    }
+
+    return file.type === PDF_MIME || file.name.toLowerCase().endsWith(".pdf");
+  }
+
+  async function processFiles() {
+    const tool = TOOLS[activeTool];
+
+    if (selectedFiles.length < tool.minFiles) {
+      setStatus(getReadyMessage(), "warning");
+      return;
+    }
+
+    if (!checkLibraries()) {
+      return;
+    }
+
+    processButton.disabled = true;
+    clearButton.disabled = true;
+    revokeOutputUrl();
+    setStatus(`${tool.action}...`);
+
+    try {
+      if (activeTool === "merge") {
+        await mergePdfs();
+      } else if (activeTool === "split") {
+        await splitPdf();
+      } else if (activeTool === "compress") {
+        await compressPdf();
+      } else if (activeTool === "pdf-to-image") {
+        await pdfToImages();
+      } else if (activeTool === "image-to-pdf") {
+        await imagesToPdf();
+      }
+    } catch (error) {
+      console.error(error);
+      setStatus("Could not process this file. It may be encrypted, damaged, or unsupported.", "error");
+    } finally {
+      clearButton.disabled = false;
+      render();
+    }
+  }
+
+  function checkLibraries() {
+    if (!window.PDFLib || !window.PDFLib.PDFDocument) {
+      setStatus("PDF library failed to load. Check your internet connection and reload.", "error");
+      return false;
+    }
+
+    if ((activeTool === "split" || activeTool === "pdf-to-image") && !window.JSZip) {
+      setStatus("ZIP library failed to load. Check your internet connection and reload.", "error");
+      return false;
+    }
+
+    if (activeTool === "pdf-to-image" && !window.pdfjsLib) {
+      setStatus("PDF rendering library failed to load. Check your internet connection and reload.", "error");
+      return false;
+    }
+
+    return true;
+  }
+
+  async function mergePdfs() {
+    const { PDFDocument } = window.PDFLib;
+    const outputPdf = await PDFDocument.create();
+
+    for (const file of selectedFiles) {
+      const inputPdf = await loadPdfFile(file);
+      const copiedPages = await outputPdf.copyPages(inputPdf, inputPdf.getPageIndices());
+      copiedPages.forEach((page) => outputPdf.addPage(page));
+    }
+
+    const bytes = await outputPdf.save();
+    setDownload(bytes, "merged.pdf", PDF_MIME);
+    setStatus(`Merged ${selectedFiles.length} files. Download is ready.`);
+    trackComplete({ file_count: selectedFiles.length, output_size_bytes: bytes.length });
+    trackEvent("pdf_merge_completed", {
+      file_count: selectedFiles.length,
+      output_size_bytes: bytes.length,
+    });
+  }
+
+  async function splitPdf() {
+    const { PDFDocument } = window.PDFLib;
+    const file = selectedFiles[0];
+    const inputPdf = await loadPdfFile(file);
+    const pageCount = inputPdf.getPageCount();
+    const pageIndexes = parsePageRanges(pageRangesInput.value, pageCount);
+    const zip = new window.JSZip();
+
+    for (const pageIndex of pageIndexes) {
+      const outputPdf = await PDFDocument.create();
+      const [page] = await outputPdf.copyPages(inputPdf, [pageIndex]);
+      outputPdf.addPage(page);
+      const bytes = await outputPdf.save();
+      zip.file(`page-${pageIndex + 1}.pdf`, bytes);
+    }
+
+    const zipBlob = await zip.generateAsync({ type: "blob" });
+    setDownload(zipBlob, "split-pages.zip", "application/zip");
+    setStatus(`Split ${pageIndexes.length} pages. Download is ready.`);
+    trackComplete({ file_count: 1, page_count: pageIndexes.length, output_size_bytes: zipBlob.size });
+  }
+
+  async function compressPdf() {
+    const { PDFDocument } = window.PDFLib;
+    const file = selectedFiles[0];
+    const inputBytes = await file.arrayBuffer();
+    const inputPdf = await PDFDocument.load(inputBytes, { ignoreEncryption: true });
+
+    inputPdf.setTitle("");
+    inputPdf.setAuthor("");
+    inputPdf.setSubject("");
+    inputPdf.setKeywords([]);
+    inputPdf.setProducer("PDF Tools");
+    inputPdf.setCreator("PDF Tools");
+
+    const bytes = await inputPdf.save({ useObjectStreams: true, addDefaultPage: false });
+    const difference = file.size - bytes.length;
+    const message = difference > 0
+      ? `Reduced by ${formatBytes(difference)}. Download is ready.`
+      : "Re-saved PDF is ready, but this file did not get smaller.";
+
+    setDownload(bytes, "compressed.pdf", PDF_MIME);
+    setStatus(message, difference > 0 ? undefined : "warning");
+    trackComplete({
+      file_count: 1,
+      input_size_bytes: file.size,
+      output_size_bytes: bytes.length,
+    });
+  }
+
+  async function pdfToImages() {
+    const file = selectedFiles[0];
+    const bytes = await file.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({ data: bytes }).promise;
+    const zip = new window.JSZip();
+    const format = imageFormatInput.value;
+
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d");
+
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+
+      await page.render({ canvasContext: context, viewport }).promise;
+
+      const type = format === "jpeg" ? "image/jpeg" : "image/png";
+      const blob = await canvasToBlob(canvas, type, 0.92);
+      zip.file(`page-${pageNumber}.${format === "jpeg" ? "jpg" : "png"}`, blob);
+    }
+
+    const zipBlob = await zip.generateAsync({ type: "blob" });
+    setDownload(zipBlob, "pdf-images.zip", "application/zip");
+    setStatus(`Converted ${pdf.numPages} pages. Download is ready.`);
+    trackComplete({ file_count: 1, page_count: pdf.numPages, output_size_bytes: zipBlob.size });
+  }
+
+  async function imagesToPdf() {
+    const { PDFDocument } = window.PDFLib;
+    const outputPdf = await PDFDocument.create();
+
+    for (const file of selectedFiles) {
+      const bytes = await file.arrayBuffer();
+      const image = await embedImage(outputPdf, file, bytes);
+      const page = outputPdf.addPage([image.width, image.height]);
+
+      page.drawImage(image, {
+        x: 0,
+        y: 0,
+        width: image.width,
+        height: image.height,
+      });
+    }
+
+    const bytes = await outputPdf.save();
+    setDownload(bytes, "images.pdf", PDF_MIME);
+    setStatus(`Created PDF from ${selectedFiles.length} images. Download is ready.`);
+    trackComplete({ file_count: selectedFiles.length, output_size_bytes: bytes.length });
+  }
+
+  async function loadPdfFile(file) {
+    const bytes = await file.arrayBuffer();
+    return window.PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+  }
+
+  async function embedImage(pdfDoc, file, bytes) {
+    if (file.type === "image/png" || file.name.toLowerCase().endsWith(".png")) {
+      return pdfDoc.embedPng(bytes);
+    }
+
+    return pdfDoc.embedJpg(await convertToJpegBytes(file));
+  }
+
+  async function convertToJpegBytes(file) {
+    const image = await loadImage(file);
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0);
+
+    const blob = await canvasToBlob(canvas, "image/jpeg", 0.92);
+    return blob.arrayBuffer();
+  }
+
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+
+      image.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(image);
+      };
+
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Image failed to load"));
+      };
+
+      image.src = url;
+    });
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          resolve(blob);
+          return;
+        }
+
+        reject(new Error("Canvas export failed"));
+      }, type, quality);
+    });
+  }
+
+  function parsePageRanges(value, pageCount) {
+    const normalized = value.trim();
+
+    if (!normalized) {
+      return Array.from({ length: pageCount }, (_, index) => index);
+    }
+
+    const indexes = [];
+    const seen = new Set();
+
+    normalized.split(",").forEach((part) => {
+      const token = part.trim();
+
+      if (!token) {
+        return;
+      }
+
+      const rangeMatch = token.match(/^(\d+)-(\d+)$/);
+      const singleMatch = token.match(/^\d+$/);
+
+      if (rangeMatch) {
+        const start = Number(rangeMatch[1]);
+        const end = Number(rangeMatch[2]);
+
+        if (start < 1 || end > pageCount || start > end) {
+          throw new Error("Invalid page range");
+        }
+
+        for (let page = start; page <= end; page += 1) {
+          addPageIndex(indexes, seen, page - 1);
+        }
+
+        return;
+      }
+
+      if (singleMatch) {
+        const page = Number(token);
+
+        if (page < 1 || page > pageCount) {
+          throw new Error("Invalid page number");
+        }
+
+        addPageIndex(indexes, seen, page - 1);
+        return;
+      }
+
+      throw new Error("Invalid page range");
+    });
+
+    if (indexes.length === 0) {
+      throw new Error("No pages selected");
+    }
+
+    return indexes;
+  }
+
+  function addPageIndex(indexes, seen, index) {
+    if (seen.has(index)) {
+      return;
+    }
+
+    indexes.push(index);
+    seen.add(index);
+  }
+
+  function setDownload(data, filename, type) {
+    const blob = data instanceof Blob ? data : new Blob([data], { type });
+    outputUrl = URL.createObjectURL(blob);
+    downloadLink.href = outputUrl;
+    downloadLink.download = filename;
+    downloadLink.hidden = false;
+    downloadLabel.textContent = TOOLS[activeTool].download;
+  }
+
+  function render() {
+    const tool = TOOLS[activeTool];
+
+    fileList.innerHTML = "";
+
+    selectedFiles.forEach((file, index) => {
+      const item = document.createElement("li");
+      item.className = "file-item";
+      item.draggable = tool.multiple;
+      item.dataset.index = String(index);
+      item.setAttribute("aria-label", `${file.name}. Position ${index + 1}.`);
+
+      if (tool.multiple) {
+        addReorderEvents(item, index);
+      }
+
+      const number = document.createElement("span");
+      number.className = "file-number";
+      number.textContent = String(index + 1);
+
+      const handle = document.createElement("span");
+      handle.className = "drag-handle";
+      handle.title = tool.multiple ? "Drag to reorder" : "";
+      handle.setAttribute("aria-hidden", "true");
+      handle.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"></path></svg>';
+
+      const details = document.createElement("div");
+      details.className = "file-details";
+
+      const name = document.createElement("div");
+      name.className = "file-name";
+      name.textContent = file.name;
+
+      const meta = document.createElement("div");
+      meta.className = "file-meta";
+      meta.textContent = formatBytes(file.size);
+
+      const remove = document.createElement("button");
+      remove.className = "remove-button";
+      remove.type = "button";
+      remove.title = `Remove ${file.name}`;
+      remove.setAttribute("aria-label", `Remove ${file.name}`);
+      remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>';
+      remove.addEventListener("click", () => removeFile(index));
+
+      details.append(name, meta);
+      item.append(handle, number, details, remove);
+      fileList.appendChild(item);
+    });
+
+    processButton.disabled = selectedFiles.length < tool.minFiles;
+    clearButton.hidden = selectedFiles.length === 0;
+
+    if (selectedFiles.length === 0) {
+      downloadLink.hidden = true;
+    }
+  }
+
+  function addReorderEvents(item, index) {
+    item.addEventListener("dragstart", (event) => {
+      draggedIndex = index;
+      item.classList.add("is-reordering");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", String(index));
+    });
+
+    item.addEventListener("dragend", () => {
+      draggedIndex = null;
+      clearDropIndicators();
+    });
+
+    item.addEventListener("dragover", (event) => {
+      event.preventDefault();
+
+      if (draggedIndex === null || draggedIndex === index) {
+        return;
+      }
+
+      event.dataTransfer.dropEffect = "move";
+      showDropIndicator(item, event.clientY);
+    });
+
+    item.addEventListener("dragleave", () => {
+      item.classList.remove("drop-before", "drop-after");
+    });
+
+    item.addEventListener("drop", (event) => {
+      event.preventDefault();
+
+      if (draggedIndex === null) {
+        return;
+      }
+
+      const dropIndex = getDropIndex(item, index, event.clientY);
+      moveFile(draggedIndex, dropIndex);
+    });
+  }
+
+  function removeFile(index) {
+    selectedFiles.splice(index, 1);
+    revokeOutputUrl();
+    render();
+    setStatus(selectedFiles.length ? getReadyMessage() : "No files selected.");
+  }
+
+  function moveFile(fromIndex, toIndex) {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) {
+      clearDropIndicators();
+      return;
+    }
+
+    const boundedToIndex = Math.min(toIndex, selectedFiles.length - 1);
+    const [file] = selectedFiles.splice(fromIndex, 1);
+    selectedFiles.splice(boundedToIndex, 0, file);
+    revokeOutputUrl();
+    render();
+    setStatus("File order updated. Ready to process.");
+  }
+
+  function showDropIndicator(item, clientY) {
+    clearDropIndicators();
+
+    const rect = item.getBoundingClientRect();
+    const isAfter = clientY > rect.top + rect.height / 2;
+    item.classList.toggle("drop-before", !isAfter);
+    item.classList.toggle("drop-after", isAfter);
+  }
+
+  function getDropIndex(item, index, clientY) {
+    const rect = item.getBoundingClientRect();
+    const isAfter = clientY > rect.top + rect.height / 2;
+    let dropIndex = isAfter ? index + 1 : index;
+
+    if (draggedIndex !== null && draggedIndex < dropIndex) {
+      dropIndex -= 1;
+    }
+
+    return dropIndex;
+  }
+
+  function clearDropIndicators() {
+    document.querySelectorAll(".file-item").forEach((item) => {
+      item.classList.remove("is-reordering", "drop-before", "drop-after");
+    });
+  }
+
+  function clearFiles() {
+    selectedFiles = [];
+    revokeOutputUrl();
+    render();
+    setStatus("No files selected.");
+  }
+
+  function revokeOutputUrl() {
+    if (outputUrl) {
+      URL.revokeObjectURL(outputUrl);
+      outputUrl = "";
+    }
+
+    downloadLink.hidden = true;
+    downloadLink.removeAttribute("href");
+  }
+
+  function setStatus(message, type) {
+    statusText.className = type ? `is-${type}` : "";
+    statusText.textContent = message;
+  }
+
+  function getReadyMessage() {
+    const tool = TOOLS[activeTool];
+
+    if (selectedFiles.length === 0) {
+      return "No files selected.";
+    }
+
+    if (selectedFiles.length < tool.minFiles) {
+      return `${selectedFiles.length} file selected. Add another file to continue.`;
+    }
+
+    return `${selectedFiles.length} file${selectedFiles.length === 1 ? "" : "s"} selected. Ready.`;
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024 * 1024) {
+      return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    }
+
+    return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  }
+
+  function trackComplete(parameters) {
+    trackEvent("pdf_tool_completed", {
+      tool_name: activeTool,
+      ...parameters,
+    });
+  }
+
+  function trackEvent(name, parameters) {
+    if (typeof window.gtag !== "function") {
+      return;
+    }
+
+    window.gtag("event", name, parameters);
+  }
+
+  render();
+})();
