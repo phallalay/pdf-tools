@@ -68,6 +68,14 @@
     "image-to-pdf": '<path d="M4 5h10v8H4V5Z"></path><path d="M7 13l2-2 2 2 2-3 1 2M16 7h3l2 2v10H9v-4M19 7v3h3"></path>',
   };
 
+  const TOOL_COMPLETED_EVENTS = {
+    merge: "pdf_merge_completed",
+    split: "pdf_split_completed",
+    compress: "pdf_compress_completed",
+    "pdf-to-image": "pdf_to_image_completed",
+    "image-to-pdf": "image_to_pdf_completed",
+  };
+
   const input = document.querySelector("#file-input");
   const dropArea = document.querySelector("#drop-area");
   const dropTitle = document.querySelector("#drop-title");
@@ -97,6 +105,7 @@
   let selectedFiles = [];
   let outputUrl = "";
   let draggedIndex = null;
+  let isDraggingFiles = false;
 
   if (window.pdfjsLib) {
     window.pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -129,8 +138,12 @@
     selectTool(getToolFromUrl(), { syncUrl: false, track: false });
   });
 
+  input.addEventListener("click", () => {
+    trackToolAction("file_picker_opened");
+  });
+
   input.addEventListener("change", () => {
-    addFiles(Array.from(input.files || []));
+    addFiles(Array.from(input.files || []), "picker");
     input.value = "";
   });
 
@@ -141,15 +154,23 @@
     });
   });
 
+  dropArea.addEventListener("dragenter", () => {
+    if (!isDraggingFiles) {
+      isDraggingFiles = true;
+      trackToolAction("files_dragged_over");
+    }
+  });
+
   ["dragleave", "drop"].forEach((eventName) => {
     dropArea.addEventListener(eventName, (event) => {
       event.preventDefault();
       dropArea.classList.remove("is-dragging");
+      isDraggingFiles = false;
     });
   });
 
   dropArea.addEventListener("drop", (event) => {
-    addFiles(Array.from(event.dataTransfer.files || []));
+    addFiles(Array.from(event.dataTransfer.files || []), "drop");
   });
 
   clearButton.addEventListener("click", clearFiles);
@@ -242,7 +263,7 @@
     });
   }
 
-  function addFiles(files) {
+  function addFiles(files, source = "unknown") {
     const tool = TOOLS[activeTool];
     const validFiles = [];
     const rejected = [];
@@ -284,16 +305,19 @@
     if (acceptedFiles.length > 0 && selectedFiles.length > 0) {
       trackEvent("pdf_tool_files_added", {
         tool_name: activeTool,
+        source,
         added_file_count: acceptedFiles.length,
         selected_file_count: selectedFiles.length,
       });
       trackToolAction("files_added", {
+        source,
         added_file_count: acceptedFiles.length,
         selected_file_count: selectedFiles.length,
       });
 
       if (activeTool === "merge") {
         trackEvent("pdf_files_added", {
+          source,
           added_file_count: acceptedFiles.length,
           selected_file_count: selectedFiles.length,
         });
@@ -302,6 +326,7 @@
 
     if (rejected.length > 0) {
       trackToolAction("files_rejected", {
+        source,
         rejected_file_count: rejected.length,
         reason: "validation_failed",
       });
@@ -407,10 +432,6 @@
     setDownload(bytes, `${getFileBaseName(selectedFiles[0].name)}.pdf`, PDF_MIME);
     setStatus(`Success. Merged ${selectedFiles.length} files. Your download is ready.`, "success");
     trackComplete({ file_count: selectedFiles.length, output_size_bytes: bytes.length });
-    trackEvent("pdf_merge_completed", {
-      file_count: selectedFiles.length,
-      output_size_bytes: bytes.length,
-    });
   }
 
   async function splitPdf() {
@@ -957,6 +978,7 @@
       tool_name: activeTool,
       ...parameters,
     });
+    trackEvent(TOOL_COMPLETED_EVENTS[activeTool], parameters);
     trackToolAction("process_completed", parameters);
   }
 

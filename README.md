@@ -17,7 +17,7 @@ Simple static web app for common PDF tasks directly in the browser.
 - No backend, database, or upload storage required
 
 ## Tool URLs
-
+https://pdf-tools.phalla.info
 Each tool can be opened directly by appending a URL hash:
 
 - `#merge`
