@@ -62,6 +62,20 @@ select {
   margin-bottom: 22px;
 }
 
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.app-logo {
+  width: clamp(48px, 8vw, 72px);
+  height: auto;
+  flex: 0 0 auto;
+  display: block;
+}
+
 .eyebrow {
   margin: 0 0 8px;
   color: var(--accent);
@@ -202,10 +216,14 @@ svg {
   width: 22px;
   height: 22px;
   fill: none;
-  stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.xicon {
+  fill: currentColor;
+  stroke: none;
 }
 
 .drop-icon svg {
@@ -566,6 +584,15 @@ svg {
 
   .panel-header {
     display: grid;
+  }
+
+  .brand-lockup {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .app-logo {
+    width: 48px;
   }
 
   .limits {

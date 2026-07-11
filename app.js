@@ -60,12 +60,27 @@
     },
   };
 
-  const TOOL_ICONS = {
-    merge: '<path d="M8 7h8M8 12h8M8 17h5M5 3h10l4 4v14H5V3Z"></path><path d="M15 3v5h4M4 8H2m2 8H2m20-8h-2m2 8h-2"></path>',
-    split: '<path d="M7 3h8l4 4v14H7V3Z"></path><path d="M15 3v5h4M3 12h8m-4-4v8"></path>',
-    compress: '<path d="M7 3h8l4 4v14H7V3Z"></path><path d="M15 3v5h4M10 10h6M11 14h4M12 18h2"></path>',
-    "pdf-to-image": '<path d="M7 3h8l4 4v14H7V3Z"></path><path d="M15 3v5h4M10 16l2-2 2 2 2-3 2 3M10 11h.01"></path>',
-    "image-to-pdf": '<path d="M4 5h10v8H4V5Z"></path><path d="M7 13l2-2 2 2 2-3 1 2M16 7h3l2 2v10H9v-4M19 7v3h3"></path>',
+  const XICONS = {
+    merge: {
+      viewBox: "0 0 1024 1024",
+      paths: '<path d="M482.2 508.4L331.3 389c-3-2.4-7.3-.2-7.3 3.6V478H184V184h204v128c0 2.2 1.8 4 4 4h60c2.2 0 4-1.8 4-4V144c0-15.5-12.5-28-28-28H144c-15.5 0-28 12.5-28 28v736c0 15.5 12.5 28 28 28h284c15.5 0 28-12.5 28-28V712c0-2.2-1.8-4-4-4h-60c-2.2 0-4 1.8-4 4v128H184V546h140v85.4c0 3.8 4.4 6 7.3 3.6l150.9-119.4c2.4-1.8 2.4-5.4 0-7.2zM880 116H596c-15.5 0-28 12.5-28 28v168c0 2.2 1.8 4 4 4h60c2.2 0 4-1.8 4-4V184h204v294H700v-85.4c0-3.8-4.3-6-7.3-3.6l-151 119.4c-2.3 1.8-2.3 5.3 0 7.1l151 119.5c2.9 2.3 7.3.2 7.3-3.6V546h140v294H636V712c0-2.2-1.8-4-4-4h-60c-2.2 0-4 1.8-4 4v168c0 15.5 12.5 28 28 28h284c15.5 0 28-12.5 28-28V144c0-15.5-12.5-28-28-28z" fill="currentColor"></path>',
+    },
+    split: {
+      viewBox: "0 0 1024 1024",
+      paths: '<path d="M938.2 508.4L787.3 389c-3-2.4-7.3-.2-7.3 3.6V478H636V184h204v128c0 2.2 1.8 4 4 4h60c2.2 0 4-1.8 4-4V144c0-15.5-12.5-28-28-28H596c-15.5 0-28 12.5-28 28v736c0 15.5 12.5 28 28 28h284c15.5 0 28-12.5 28-28V712c0-2.2-1.8-4-4-4h-60c-2.2 0-4 1.8-4 4v128H636V546h144v85.4c0 3.8 4.4 6 7.3 3.6l150.9-119.4c2.4-1.8 2.4-5.4 0-7.2zM428 116H144c-15.5 0-28 12.5-28 28v168c0 2.2 1.8 4 4 4h60c2.2 0 4-1.8 4-4V184h204v294H244v-85.4c0-3.8-4.3-6-7.3-3.6l-151 119.4c-2.3 1.8-2.3 5.3 0 7.1l151 119.5c2.9 2.3 7.3.2 7.3-3.6V546h144v294H184V712c0-2.2-1.8-4-4-4h-60c-2.2 0-4 1.8-4 4v168c0 15.5 12.5 28 28 28h284c15.5 0 28-12.5 28-28V144c0-15.5-12.5-28-28-28z" fill="currentColor"></path>',
+    },
+    compress: {
+      viewBox: "0 0 24 24",
+      paths: '<path d="M4 10c0 .55.45 1 1 1h14c.55 0 1-.45 1-1s-.45-1-1-1H5c-.55 0-1 .45-1 1zm10.79-6H13V2c0-.55-.45-1-1-1s-1 .45-1 1v2H9.21a.5.5 0 0 0-.36.85l2.79 2.79c.2.2.51.2.71 0l2.79-2.79c.32-.31.1-.85-.35-.85zM9.21 19H11v2c0 .55.45 1 1 1s1-.45 1-1v-2h1.79c.45 0 .67-.54.35-.85l-2.79-2.79c-.2-.2-.51-.2-.71 0l-2.79 2.79a.5.5 0 0 0 .36.85zM5 14h14c.55 0 1-.45 1-1s-.45-1-1-1H5c-.55 0-1 .45-1 1s.45 1 1 1z" fill="currentColor"></path>',
+    },
+    "pdf-to-image": {
+      viewBox: "0 0 576 512",
+      paths: '<path d="M480 416v16c0 26.51-21.49 48-48 48H48c-26.51 0-48-21.49-48-48V176c0-26.51 21.49-48 48-48h16v48H54a6 6 0 0 0-6 6v244a6 6 0 0 0 6 6h372a6 6 0 0 0 6-6v-10h48zm42-336H150a6 6 0 0 0-6 6v244a6 6 0 0 0 6 6h372a6 6 0 0 0 6-6V86a6 6 0 0 0-6-6zm6-48c26.51 0 48 21.49 48 48v256c0 26.51-21.49 48-48 48H144c-26.51 0-48-21.49-48-48V80c0-26.51 21.49-48 48-48h384zM264 144c0 22.091-17.909 40-40 40s-40-17.909-40-40s17.909-40 40-40s40 17.909 40 40zm-72 96l39.515-39.515c4.686-4.686 12.284-4.686 16.971 0L288 240l103.515-103.515c4.686-4.686 12.284-4.686 16.971 0L480 208v80H192v-48z" fill="currentColor"></path>',
+    },
+    "image-to-pdf": {
+      viewBox: "0 0 32 32",
+      paths: '<path d="M30 18v-2h-6v10h2v-4h3v-2h-3v-2h4z" fill="currentColor"></path><path d="M19 26h-4V16h4a3.003 3.003 0 0 1 3 3v4a3.003 3.003 0 0 1-3 3zm-2-2h2a1.001 1.001 0 0 0 1-1v-4a1.001 1.001 0 0 0-1-1h-2z" fill="currentColor"></path><path d="M11 16H6v10h2v-3h3a2.003 2.003 0 0 0 2-2v-3a2.002 2.002 0 0 0-2-2zm-3 5v-3h3l.001 3z" fill="currentColor"></path><path d="M22 14v-4a.91.91 0 0 0-.3-.7l-7-7A.909.909 0 0 0 14 2H4a2.006 2.006 0 0 0-2 2v24a2 2 0 0 0 2 2h16v-2H4V4h8v6a2.006 2.006 0 0 0 2 2h6v2zm-8-4V4.4l5.6 5.6z" fill="currentColor"></path>',
+    },
   };
 
   const TOOL_COMPLETED_EVENTS = {
@@ -205,7 +220,8 @@
     input.accept = tool.accept;
     input.multiple = tool.multiple;
     dropTitle.textContent = tool.dropTitle;
-    processIcon.innerHTML = TOOL_ICONS[activeTool];
+    processIcon.setAttribute("viewBox", XICONS[activeTool].viewBox);
+    processIcon.innerHTML = XICONS[activeTool].paths;
     processLabel.textContent = tool.action;
     downloadLabel.textContent = tool.download;
     splitOptions.hidden = activeTool !== "split";
@@ -792,7 +808,7 @@
       handle.className = "drag-handle";
       handle.title = tool.multiple ? "Drag to reorder" : "";
       handle.setAttribute("aria-hidden", "true");
-      handle.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"></path></svg>';
+      handle.innerHTML = '<svg class="xicon" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M300 276.5a56 56 0 1 0 0-112 56 56 0 0 0 0 112zm0 284a56 56 0 1 0 0-112 56 56 0 0 0 0 112zM300 844.5a56 56 0 1 0 0-112 56 56 0 0 0 0 112zM640 220.5a56 56 0 1 0 112 0 56 56 0 0 0-112 0zm56 228a56 56 0 1 0 0 112 56 56 0 0 0 0-112zm0 284a56 56 0 1 0 0 112 56 56 0 0 0 0-112z" fill="currentColor"></path></svg>';
 
       const details = document.createElement("div");
       details.className = "file-details";
@@ -810,7 +826,7 @@
       remove.type = "button";
       remove.title = `Remove ${file.name}`;
       remove.setAttribute("aria-label", `Remove ${file.name}`);
-      remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>';
+      remove.innerHTML = '<svg class="xicon" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M563.8 512l262.5-312.9c4.4-5.2.7-13.1-6.1-13.1h-79.8c-4.7 0-9.2 2.1-12.3 5.7L511.6 449.8 295.1 191.7c-3-3.6-7.5-5.7-12.3-5.7H203c-6.8 0-10.5 7.9-6.1 13.1L459.4 512 196.9 824.9A7.95 7.95 0 0 0 203 838h79.8c4.7 0 9.2-2.1 12.3-5.7l216.5-258.1 216.5 258.1c3 3.6 7.5 5.7 12.3 5.7h79.8c6.8 0 10.5-7.9 6.1-13.1L563.8 512z" fill="currentColor"></path></svg>';
       remove.addEventListener("click", () => removeFile(index));
 
       details.append(name, meta);
