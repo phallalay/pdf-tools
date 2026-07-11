@@ -115,6 +115,9 @@
   const pdfHeaderPositionInput = document.querySelector("#pdf-header-position");
   const pdfFooterTextInput = document.querySelector("#pdf-footer-text");
   const pdfFooterPositionInput = document.querySelector("#pdf-footer-position");
+  const infoButton = document.querySelector("#info-button");
+  const infoDialog = document.querySelector("#info-dialog");
+  const infoClose = document.querySelector("#info-close");
 
   let activeTool = DEFAULT_TOOL;
   let selectedFiles = [];
@@ -190,6 +193,8 @@
 
   clearButton.addEventListener("click", clearFiles);
   processButton.addEventListener("click", processFiles);
+  infoButton.addEventListener("click", openInfoDialog);
+  infoClose.addEventListener("click", closeInfoDialog);
   downloadLink.addEventListener("click", (event) => {
     if (downloadLink.getAttribute("aria-disabled") === "true") {
       event.preventDefault();
@@ -198,6 +203,18 @@
     }
 
     trackToolAction("download_clicked");
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeInfoDialog();
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    if (event.target === infoDialog) {
+      closeInfoDialog();
+    }
   });
 
   function selectTool(toolName, options = {}) {
@@ -255,6 +272,22 @@
     if (window.location.hash !== nextHash) {
       window.history.pushState(null, "", nextHash);
     }
+  }
+
+  function openInfoDialog() {
+    infoDialog.hidden = false;
+    infoButton.setAttribute("aria-expanded", "true");
+    infoClose.focus();
+  }
+
+  function closeInfoDialog() {
+    if (infoDialog.hidden) {
+      return;
+    }
+
+    infoDialog.hidden = true;
+    infoButton.setAttribute("aria-expanded", "false");
+    infoButton.focus();
   }
 
   function selectIconChoice(button) {
